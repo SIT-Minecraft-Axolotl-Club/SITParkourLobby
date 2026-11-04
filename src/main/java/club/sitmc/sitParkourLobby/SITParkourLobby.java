@@ -545,12 +545,33 @@ public final class SITParkourLobby extends JavaPlugin implements CommandExecutor
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        teleportFirstTimePlayerToLobby(player);
         applyPlayerEntryRules(player);
         loadPlayerStats(player);
         setupScoreboard(player);
         lastOnGround.put(player.getUniqueId(), player.isOnGround());
         // 缓存皮肤纹理（从 Paper PlayerProfile 中提取，不发起任何外部网络请求）
         skinCacheManager.cacheSkin(player);
+    }
+
+    /**
+     * 从未在本服游玩过的新玩家首次加入时，强制送到大厅世界出生点。
+     *
+     * <p>已经游玩过的玩家不改变登录时的世界和位置。首次加入时即使登录位置
+     * 本来就在大厅世界，也统一对齐到该世界出生点。</p>
+     *
+     * <p>大厅世界配置为空，或配置的世界尚未加载、不存在、已改名时不做传送，
+     * 玩家留在登录时的位置，其余大厅规则照常应用。</p>
+     */
+    private void teleportFirstTimePlayerToLobby(Player player) {
+        if (player.hasPlayedBefore()) {
+            return;
+        }
+        World lobbyWorld = getConfiguredLobbyWorld();
+        if (lobbyWorld == null) {
+            return;
+        }
+        teleportToSpawn(player, lobbyWorld);
     }
 
     @EventHandler
@@ -622,6 +643,20 @@ public final class SITParkourLobby extends JavaPlugin implements CommandExecutor
             return Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().get(0);
         }
         return Bukkit.getWorld(worldName);
+    }
+
+    /**
+     * 取配置里的大厅世界，不做任何回退。
+     *
+     * <p>用于首次加入的强制传送：配置为空、世界尚未加载、不存在或已改名时
+     * 返回 {@code null}，由调用方降级为不传送。</p>
+     */
+    private World getConfiguredLobbyWorld() {
+        String worldName = getConfig().getString("lobby-world");
+        if (worldName == null || worldName.trim().isEmpty()) {
+            return null;
+        }
+        return Bukkit.getWorld(worldName.trim());
     }
 
     private void teleportToSpawn(Player player, World world) {
