@@ -660,9 +660,7 @@ public final class SITParkourLobby extends JavaPlugin implements CommandExecutor
     }
 
     private void teleportToSpawn(Player player, World world) {
-        if (player.getGameMode() != GameMode.CREATIVE && player.getGameMode() != GameMode.ADVENTURE) {
-            player.setGameMode(GameMode.ADVENTURE);
-        }
+        applyEntryGameMode(player);
         player.teleport(world.getSpawnLocation());
     }
 
@@ -742,11 +740,23 @@ public final class SITParkourLobby extends JavaPlugin implements CommandExecutor
 
     private void applyPlayerEntryRules(Player player) {
         applyWorldSettings(player.getWorld());
-        if (player.getGameMode() != GameMode.CREATIVE && player.getGameMode() != GameMode.ADVENTURE) {
-            player.setGameMode(GameMode.ADVENTURE);
-        }
+        applyEntryGameMode(player);
         player.setCollidable(false);
         addPlayerToNoCollisionTeam(player);
+    }
+
+    /**
+     * 进入任何世界时的游戏模式规则：非 OP 玩家一律切成冒险模式
+     * （原本是创造、旁观等模式也一样）；OP 原本是创造模式则保持创造，
+     * 其余模式切成冒险模式。
+     */
+    private void applyEntryGameMode(Player player) {
+        if (player.isOp() && player.getGameMode() == GameMode.CREATIVE) {
+            return;
+        }
+        if (player.getGameMode() != GameMode.ADVENTURE) {
+            player.setGameMode(GameMode.ADVENTURE);
+        }
     }
 
     private void loadDataFile() {
