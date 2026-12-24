@@ -545,12 +545,33 @@ public final class SITParkourLobby extends JavaPlugin implements CommandExecutor
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        teleportFirstTimePlayerToLobby(player);
         applyPlayerEntryRules(player);
         loadPlayerStats(player);
         setupScoreboard(player);
         lastOnGround.put(player.getUniqueId(), player.isOnGround());
         // 缓存皮肤纹理（从 Paper PlayerProfile 中提取，不发起任何外部网络请求）
         skinCacheManager.cacheSkin(player);
+    }
+
+    /**
+     * 从未在本服游玩过的新玩家首次加入时，强制送到大厅世界出生点。
+     *
+     * <p>已经游玩过的玩家不改变登录时的世界和位置。首次加入时即使登录位置
+     * 本来就在大厅世界，也统一对齐到该世界出生点。</p>
+     *
+     * <p>大厅世界配置为空，或配置的世界尚未加载、不存在、已改名时不做传送，
+     * 玩家留在登录时的位置，其余大厅规则照常应用。</p>
+     */
+    private void teleportFirstTimePlayerToLobby(Player player) {
+        if (player.hasPlayedBefore()) {
+            return;
+        }
+        World lobbyWorld = getConfiguredLobbyWorld();
+        if (lobbyWorld == null) {
+            return;
+        }
+        teleportToSpawn(player, lobbyWorld);
     }
 
     @EventHandler
@@ -624,10 +645,22 @@ public final class SITParkourLobby extends JavaPlugin implements CommandExecutor
         return Bukkit.getWorld(worldName);
     }
 
-    private void teleportToSpawn(Player player, World world) {
-        if (player.getGameMode() != GameMode.CREATIVE && player.getGameMode() != GameMode.ADVENTURE) {
-            player.setGameMode(GameMode.ADVENTURE);
+    /**
+     * 取配置里的大厅世界，不做任何回退。
+     *
+     * <p>用于首次加入的强制传送：配置为空、世界尚未加载、不存在或已改名时
+     * 返回 {@code null}，由调用方降级为不传送。</p>
+     */
+    private World getConfiguredLobbyWorld() {
+        String worldName = getConfig().getString("lobby-world");
+        if (worldName == null || worldName.trim().isEmpty()) {
+            return null;
         }
+        return Bukkit.getWorld(worldName.trim());
+    }
+
+    private void teleportToSpawn(Player player, World world) {
+        applyEntryGameMode(player);
         player.teleport(world.getSpawnLocation());
     }
 
@@ -707,11 +740,23 @@ public final class SITParkourLobby extends JavaPlugin implements CommandExecutor
 
     private void applyPlayerEntryRules(Player player) {
         applyWorldSettings(player.getWorld());
-        if (player.getGameMode() != GameMode.CREATIVE && player.getGameMode() != GameMode.ADVENTURE) {
-            player.setGameMode(GameMode.ADVENTURE);
-        }
+        applyEntryGameMode(player);
         player.setCollidable(false);
         addPlayerToNoCollisionTeam(player);
+    }
+
+    /**
+     * 进入任何世界时的游戏模式规则：非 OP 玩家一律切成冒险模式
+     * （原本是创造、旁观等模式也一样）；OP 原本是创造模式则保持创造，
+     * 其余模式切成冒险模式。
+     */
+    private void applyEntryGameMode(Player player) {
+        if (player.isOp() && player.getGameMode() == GameMode.CREATIVE) {
+            return;
+        }
+        if (player.getGameMode() != GameMode.ADVENTURE) {
+            player.setGameMode(GameMode.ADVENTURE);
+        }
     }
 
     private void loadDataFile() {

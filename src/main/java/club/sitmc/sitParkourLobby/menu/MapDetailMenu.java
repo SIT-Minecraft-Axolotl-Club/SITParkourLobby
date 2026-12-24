@@ -267,7 +267,9 @@ public class MapDetailMenu implements Listener {
             return;
         }
 
-        if (player.getGameMode() != GameMode.CREATIVE && player.getGameMode() != GameMode.ADVENTURE) {
+        // 与 /map 走同一套进入世界处理：非 OP 一律切成冒险模式（原本创造模式也一样），
+        // OP 原本的创造模式保留，其余模式切成冒险；玩家碰撞由进入世界时的统一处理负责。
+        if (!isOp || player.getGameMode() != GameMode.CREATIVE) {
             player.setGameMode(GameMode.ADVENTURE);
         }
         player.teleport(targetWorld.getSpawnLocation());
